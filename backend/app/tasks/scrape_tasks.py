@@ -19,28 +19,53 @@ def _run_async(coro):
         loop.close()
 
 
-@celery_app.task(name="app.tasks.scrape_tasks.run_scout_task", bind=True, max_retries=2)
-def run_scout_task(self, sources: list[str] | None = None, max_results: int = 20):
+@celery_app.task(
+    name="app.tasks.scrape_tasks.run_scout_task",
+    bind=True,
+    max_retries=2,
+)
+def run_scout_task(
+    self,
+    sources: list[str] | None = None,
+    max_results: int = 20,
+    keywords: list[str] | None = None,
+):
     """Run the Scout agent to discover new resources, then persist them."""
-    logger.info("🔍 Scout task started (sources=%s, max=%d)", sources, max_results)
+    logger.info(
+        "🔍 Scout task started (sources=%s, max=%d, keywords=%s)",
+        sources,
+        max_results,
+        keywords,
+    )
 
     async def _scout():
         from app.agents.scout import ScoutAgent
         from app.database import async_session_factory
         from app.services.resource_service import ResourceService
 
-        agent = ScoutAgent(sources=sources, max_results=max_results)
-        discovered = await agent.run()
-
-        inserted = 0
         async with async_session_factory() as db:
+            agent = ScoutAgent(
+                db=db,
+                sources=sources,
+                max_results=max_results,
+                keywords=keywords,
+            )
+            discovered = await agent.run()
+
             service = ResourceService(db)
-            for item in discovered:
+            inserted = 0
+
+            for resource_create in discovered:
                 try:
-                    await service.upsert_resource(item)
+                    await service.create_resource(resource_create)
                     inserted += 1
-                except Exception as e:
-                    logger.warning("Failed to insert resource '%s': %s", item.get("url"), e)
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to insert resource '%s': %s",
+                        resource_create.url,
+                        exc,
+                    )
+
             await db.commit()
 
         return {"discovered": len(discovered), "inserted": inserted}

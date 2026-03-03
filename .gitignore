@@ -1,0 +1,6 @@
+# Ignore compiled output
+/build/
+# Ignore temporary files
+*.tmp
+# Ignore sensitive environment variables
+.env

@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     fallback_model: str = "z-ai/glm-4.7"
     analysis_model: str = "deepseek-ai/deepseek-r1"
     content_model: str = "meta/llama-3.3-70b-instruct"
+    llm_cache_ttl_seconds: int = 3600
+    llm_max_concurrent: int = 5
 
     # ── Scraping ──────────────────────────────────────────────
     scrape_interval_hours: int = 6

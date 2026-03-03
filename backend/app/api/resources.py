@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.models.resource import Resource, ResourceStatus, ResourceType
+from app.models.resource import Resource, ResourceStatus, ResourceCategory
 from app.models.tag import Tag
 from app.schemas.resource import (
     ResourceCreate,
@@ -28,7 +28,7 @@ router = APIRouter()
 async def list_resources(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    resource_type: Optional[ResourceType] = None,
+    category: Optional[ResourceCategory] = None,
     status: Optional[ResourceStatus] = None,
     source: Optional[str] = None,
     tag: Optional[str] = None,
@@ -37,8 +37,8 @@ async def list_resources(
     """List resources with optional filters and pagination."""
     query = select(Resource).options(selectinload(Resource.tags))
 
-    if resource_type:
-        query = query.where(Resource.resource_type == resource_type)
+    if category:
+        query = query.where(Resource.category == category)
     if status:
         query = query.where(Resource.status == status)
     if source:
@@ -51,7 +51,7 @@ async def list_resources(
     total = (await db.execute(count_q)).scalar() or 0
 
     # Paginate
-    query = query.order_by(Resource.discovered_at.desc())
+    query = query.order_by(Resource.date_added.desc())
     query = query.offset((page - 1) * page_size).limit(page_size)
 
     result = await db.execute(query)
@@ -66,7 +66,7 @@ async def list_resources(
 
 
 @router.get("/{resource_id}", response_model=ResourceRead)
-async def get_resource(resource_id: int, db: AsyncSession = Depends(get_db)):
+async def get_resource(resource_id: str, db: AsyncSession = Depends(get_db)):
     """Get a single resource by ID."""
     result = await db.execute(
         select(Resource)
@@ -91,20 +91,26 @@ async def create_resource(data: ResourceCreate, db: AsyncSession = Depends(get_d
         title=data.title,
         url=data.url,
         source=data.source,
-        resource_type=data.resource_type,
-        description=data.description,
+        category=data.category,
+        priority=data.priority,
+        status=data.status,
+        summary=data.summary,
+        raw_content=data.raw_content,
+        notes=data.notes,
         authors=data.authors,
         published_date=data.published_date,
+        metadata_json=data.metadata_json,
     )
 
     # Resolve or create tags
-    for tag_name in data.tag_names:
-        result = await db.execute(select(Tag).where(Tag.name == tag_name))
-        tag = result.scalar_one_or_none()
-        if not tag:
-            tag = Tag(name=tag_name)
-            db.add(tag)
-        resource.tags.append(tag)
+    if data.tag_names:
+        for tag_name in data.tag_names:
+            result = await db.execute(select(Tag).where(Tag.name == tag_name))
+            tag = result.scalar_one_or_none()
+            if not tag:
+                tag = Tag(name=tag_name)
+                db.add(tag)
+            resource.tags.append(tag)
 
     db.add(resource)
     await db.flush()
@@ -115,7 +121,7 @@ async def create_resource(data: ResourceCreate, db: AsyncSession = Depends(get_d
 
 @router.patch("/{resource_id}", response_model=ResourceRead)
 async def update_resource(
-    resource_id: int,
+    resource_id: str,
     data: ResourceUpdate,
     db: AsyncSession = Depends(get_db),
 ):
@@ -149,7 +155,7 @@ async def update_resource(
 
 
 @router.delete("/{resource_id}", status_code=204)
-async def delete_resource(resource_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_resource(resource_id: str, db: AsyncSession = Depends(get_db)):
     """Delete a resource."""
     result = await db.execute(select(Resource).where(Resource.id == resource_id))
     resource = result.scalar_one_or_none()

@@ -14,6 +14,7 @@ celery_app = Celery(
     include=[
         "app.tasks.scrape_tasks",
         "app.tasks.analysis_tasks",
+        "app.tasks.strategy_tasks",
     ],
 )
 
@@ -39,5 +40,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.analysis_tasks.run_analysis_task",
         "schedule": crontab(minute=30, hour=f"*/{settings.scrape_interval_hours}"),
         "args": [[]],  # empty list = all new resources
+    },
+    "weekly-content-strategy": {
+        "task": "app.tasks.strategy_tasks.run_strategy_task",
+        "schedule": crontab(minute=0, hour=9, day_of_week="monday"),
+        "args": [7],  # look back 7 days
     },
 }
