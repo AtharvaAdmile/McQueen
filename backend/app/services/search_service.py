@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.resource import Resource, ResourceType
+from app.models.resource import Resource, ResourceCategory
 from app.models.tag import Tag
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class SearchService:
     async def search(
         self,
         query: str,
-        resource_type: Optional[ResourceType] = None,
+        category: Optional[ResourceCategory] = None,
         source: Optional[str] = None,
         tags: Optional[list[str]] = None,
         page: int = 1,
@@ -39,14 +39,13 @@ class SearchService:
             .where(
                 or_(
                     Resource.title.ilike(search_term),
-                    Resource.description.ilike(search_term),
                     Resource.summary.ilike(search_term),
                 )
             )
         )
 
-        if resource_type:
-            stmt = stmt.where(Resource.resource_type == resource_type)
+        if category:
+            stmt = stmt.where(Resource.category == category)
         if source:
             stmt = stmt.where(Resource.source == source)
         if tags:
@@ -58,8 +57,7 @@ class SearchService:
 
         # Paginate
         stmt = stmt.order_by(
-            Resource.relevance_score.desc().nullslast(),
-            Resource.discovered_at.desc(),
+            Resource.date_added.desc(),
         )
         stmt = stmt.offset((page - 1) * page_size).limit(page_size)
 

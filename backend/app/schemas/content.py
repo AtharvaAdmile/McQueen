@@ -1,54 +1,50 @@
-"""Pydantic v2 schemas for Content Ideas."""
+"""Pydantic schemas for Content Idea models."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
-from app.models.content_idea import ContentStatus, Platform
+from app.models.content_idea import ContentType, IdeaStatus, Platform
 
 
-class ContentIdeaBase(BaseModel):
+class ContentIdeaCreate(BaseModel):
+    resource_id: uuid.UUID
+    title: str
     platform: Platform
-    title: str = Field(..., max_length=500)
-    hook: Optional[str] = None
-    body: Optional[str] = None
-    hashtags: Optional[str] = None
-
-
-class ContentIdeaCreate(ContentIdeaBase):
-    resource_id: int
+    content_type: ContentType
+    draft: Optional[str] = None
+    status: Optional[IdeaStatus] = IdeaStatus.IDEA
+    scheduled_date: Optional[datetime] = None
+    published_url: Optional[str] = None
+    ai_generated: Optional[bool] = False
 
 
 class ContentIdeaUpdate(BaseModel):
-    title: Optional[str] = Field(None, max_length=500)
-    hook: Optional[str] = None
-    body: Optional[str] = None
-    hashtags: Optional[str] = None
-    status: Optional[ContentStatus] = None
+    title: Optional[str] = None
+    platform: Optional[Platform] = None
+    content_type: Optional[ContentType] = None
+    draft: Optional[str] = None
+    status: Optional[IdeaStatus] = None
+    scheduled_date: Optional[datetime] = None
+    published_url: Optional[str] = None
 
 
-class ContentIdeaRead(ContentIdeaBase):
+class ContentIdeaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    resource_id: int
-    status: ContentStatus
+    id: uuid.UUID
+    resource_id: uuid.UUID
+    title: str
+    platform: Platform
+    content_type: ContentType
+    draft: Optional[str]
+    status: IdeaStatus
+    scheduled_date: Optional[datetime]
+    published_url: Optional[str]
+    ai_generated: bool
     created_at: datetime
     updated_at: datetime
-
-
-class ContentIdeaList(BaseModel):
-    items: List[ContentIdeaRead]
-    total: int
-
-
-class ContentGenerateRequest(BaseModel):
-    resource_id: int
-    platforms: List[Platform] = Field(
-        default=[Platform.TWITTER, Platform.LINKEDIN, Platform.MEDIUM]
-    )
-    tone: Optional[str] = "professional"
-    additional_instructions: Optional[str] = None
